@@ -319,7 +319,8 @@ header .btn{min-height:44px;padding:8px 18px;font-size:16px}
 .fld{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15px}
 .fld input,.fld select{height:50px;border-radius:10px;border:2px solid #CFC8BA;background:#F1EDE5;padding:0 14px;font:600 16px Assistant,sans-serif;color:var(--dk)}
 .fld input:focus,.fld select:focus{border-color:var(--dk);outline:none;box-shadow:0 0 0 3px rgba(47,114,153,.35)}
-.seg{display:flex;background:#D9D3C7;border-radius:10px;padding:4px;gap:4px}
+.fld.miss input,.fld.miss select,.fld.miss .seg{border-color:#C0563F;box-shadow:0 0 0 2px rgba(192,86,63,.25)}
+.seg{border:2px solid transparent;display:flex;background:#D9D3C7;border-radius:10px;padding:4px;gap:4px}
 .seg button{flex:1;min-height:44px;border:0;border-radius:8px;background:transparent;font:700 16px Assistant,sans-serif;color:var(--dk);cursor:pointer;transition:background-color .2s}
 .seg button[aria-pressed=true]{background:var(--dk);color:var(--bone)}
 .out{background:var(--g1);color:var(--bone);border-radius:12px;padding:20px;display:grid;gap:12px}
@@ -353,14 +354,14 @@ header .btn{min-height:44px;padding:8px 18px;font-size:16px}
 <div id="calcD">
 <h3>מחשבון קלוריות וחלבון</h3>
 <div class="cin">
-<div class="seg" role="group" aria-label="מין"><button type="button" id="sxM" aria-pressed="false">גבר</button><button type="button" id="sxF" aria-pressed="false">אישה</button></div>
+<div class="fld" id="fSx"><span>אני</span><div class="seg" role="group" aria-label="מין"><button type="button" id="sxM" aria-pressed="false">גבר</button><button type="button" id="sxF" aria-pressed="false">אישה</button></div></div>
 <div class="frm">
-<label class="fld" for="cAge">גיל<input id="cAge" type="number" inputmode="numeric" min="18" max="70" placeholder="למשל 30"></label>
-<label class="fld" for="cH">גובה (ס״מ)<input id="cH" type="number" inputmode="numeric" min="140" max="215" placeholder="למשל 168"></label>
-<label class="fld" for="cW">משקל (ק״ג)<input id="cW" type="number" inputmode="decimal" min="40" max="220" placeholder="למשל 75"></label>
+<label class="fld" for="cAge">גיל<input id="cAge" type="text" inputmode="numeric" autocomplete="off" placeholder="למשל 30"></label>
+<label class="fld" for="cH">גובה (ס״מ)<input id="cH" type="text" inputmode="decimal" autocomplete="off" placeholder="למשל 168"></label>
+<label class="fld" for="cW">משקל (ק״ג)<input id="cW" type="text" inputmode="decimal" autocomplete="off" placeholder="למשל 75"></label>
 <label class="fld" for="cAct">פעילות<select id="cAct"><option value="" selected>בחרו</option><option value="1.2">כמעט בלי תנועה</option><option value="1.375">אימון 1–3 בשבוע</option><option value="1.55">אימון 3–5 בשבוע</option><option value="1.725">אימון 6–7 בשבוע</option></select></label>
 </div>
-<div class="seg" role="group" aria-label="מטרה" id="gSeg"><button type="button" data-g="cut" aria-pressed="false">ירידה</button><button type="button" data-g="tone" aria-pressed="false">חיטוב</button><button type="button" data-g="bulk" aria-pressed="false">מסה</button></div>
+<div class="fld" id="fGl"><span>המטרה שלי</span><div class="seg" role="group" aria-label="מטרה" id="gSeg"><button type="button" data-g="cut" aria-pressed="false">ירידה</button><button type="button" data-g="tone" aria-pressed="false">חיטוב</button><button type="button" data-g="bulk" aria-pressed="false">מסה</button></div></div>
 <div class="out">
 <div class="big"><b id="kcal">—</b><span id="kcalL">מלאו את כל הפרטים כדי לראות תוצאה</span></div>
 <div class="mac" id="mac"></div>
@@ -605,12 +606,24 @@ const tween = (el, to) => {
   const step = n => { const q = Math.min((n - t0) / 600, 1), e = 1 - (1 - q) ** 3; el.textContent = Math.round(from + (to - from) * e).toLocaleString('he-IL'); if (q < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 };
+let touched = false;
 const calc = () => {
-  const a = +$('cAge').value, h = +$('cH').value, w = +$('cW').value, act = +$('cAct').value;
-  const okA = a >= 18 && a <= 70, ok = sex && goal && okA && h >= 140 && h <= 215 && w >= 40 && w <= 220 && act;
+  const num = id => { const v = parseFloat(String($(id).value).replace(',', '.').replace(/[^\d.]/g, '')); return isFinite(v) ? v : 0; };
+  const a = Math.round(num('cAge')), w = num('cW'), act = +$('cAct').value;
+  let h = num('cH'); if (h > 1 && h < 2.5) h = Math.round(h * 100);
+  const bad = [];
+  if (!sex) bad.push(['fSx', 'גבר או אישה']);
+  if (!(a >= 18 && a <= 90)) bad.push([$('cAge').closest('.fld'), 'גיל']);
+  if (!(h >= 120 && h <= 230)) bad.push([$('cH').closest('.fld'), 'גובה']);
+  if (!(w >= 35 && w <= 250)) bad.push([$('cW').closest('.fld'), 'משקל']);
+  if (!act) bad.push([$('cAct').closest('.fld'), 'פעילות']);
+  if (!goal) bad.push(['fGl', 'מטרה']);
+  document.querySelectorAll('#calcD .fld').forEach(f => f.classList.remove('miss'));
+  const ok = !bad.length;
   if (!ok) {
     $('kcal').textContent = '—'; shown = 0;
-    $('kcalL').textContent = a && a < 18 ? 'המחשבון מיועד לגיל 18 ומעלה' : 'מלאו את כל הפרטים כדי לראות תוצאה';
+    if (touched) bad.forEach(([f]) => (typeof f === 'string' ? $(f) : f).classList.add('miss'));
+    $('kcalL').textContent = a && a < 18 ? 'המחשבון מיועד לגיל 18 ומעלה' : bad.length === 6 ? 'מלאו את הפרטים כדי לראות תוצאה' : 'חסר: ' + bad.map(b => b[1]).join(', ');
     $('mac').innerHTML = ''; $('floorN').hidden = true; calcTxt = ''; updSend(); return;
   }
   $('kcalL').textContent = 'קלוריות ליום, בערך';
@@ -634,7 +647,8 @@ const setGoal = g => { goal = g; document.querySelectorAll('#gSeg button').forEa
 document.querySelectorAll('#gSeg button').forEach(b => b.onclick = () => setGoal(b.dataset.g));
 $('sxM').onclick = () => { sex = 'm'; $('sxM').setAttribute('aria-pressed', 'true'); $('sxF').setAttribute('aria-pressed', 'false'); calc(); };
 $('sxF').onclick = () => { sex = 'f'; $('sxF').setAttribute('aria-pressed', 'true'); $('sxM').setAttribute('aria-pressed', 'false'); calc(); };
-['cAge', 'cH', 'cW', 'cAct'].forEach(id => $(id).addEventListener('input', calc));
+['cAge', 'cH', 'cW', 'cAct'].forEach(id => ['input', 'change'].forEach(ev => $(id).addEventListener(ev, calc)));
+['cAge', 'cH', 'cW', 'cAct'].forEach(id => $(id).addEventListener('blur', () => { if ($(id).value) { touched = true; calc(); } }));
 renderQ();
 calc();
 
